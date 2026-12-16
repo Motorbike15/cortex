@@ -1,0 +1,5 @@
+{
+  "name": "cortex",
+  "owner": { "name": "Cortex contributors" },
+  "plugins": [{ "name": "cortex", "source": "./" }]
+}

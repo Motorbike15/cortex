@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CORTEX</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--accent:#ff4fd8;--rgb:255,79,216;--bg:#02040a;--ink:#b9d3e6;--dim:#58708a}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:10px/1.35 ui-monospace,Consolas,"Cascadia Mono",Menlo,monospace}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;transition:opacity .4s}
+#hud.off{opacity:0}
+.panel{background:rgba(4,8,12,.72);border:1px solid rgba(var(--rgb),.45);box-shadow:0 0 10px rgba(var(--rgb),.10),inset 0 0 14px rgba(var(--rgb),.05);transition:border-color .7s,box-shadow .7s}
+.panel>h3{display:flex;justify-content:space-between;font-weight:normal;font-size:9px;letter-spacing:.18em;text-transform:uppercase;padding:2px 6px;background:rgba(var(--rgb),.14);color:rgb(var(--rgb));border-bottom:1px solid rgba(var(--rgb),.3);transition:color .7s,background .7s}
+.panel .body{padding:4px 0}
+.dim{color:var(--dim)}
+#hdr{position:absolute;left:10px;right:10px;top:8px;height:26px;display:flex;align-items:center;gap:16px;padding:0 10px;font-size:11px}
+#h-title{letter-spacing:.2em;color:#fff;text-shadow:0 0 8px rgb(var(--rgb))}
+.sp{flex:1}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#5dffa8;box-shadow:0 0 8px #5dffa8;margin-right:6px;animation:blink 1.1s infinite}
+.dot.idle{background:#ffb547;box-shadow:0 0 8px #ffb547;animation-duration:2.2s}
+@keyframes blink{50%{opacity:.25}}
+#clock{letter-spacing:.12em;color:#fff}
+#headline{position:absolute;left:14px;top:44px;right:270px}
+html.nt *{transition:none!important}
+#hl-main{font-size:30px;letter-spacing:.06em;color:#fff;text-shadow:0 0 16px rgb(var(--rgb));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hl-sub{font-size:11px;letter-spacing:.16em;color:rgb(var(--rgb));margin-top:3px;transition:color .7s}
+#left,#right{position:absolute;top:128px;width:236px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+#left{left:10px;bottom:34px}
+#right{right:10px;bottom:56px}
+.row{display:grid;grid-template-columns:50px 46px 1fr 14px 38px;gap:4px;height:13px;padding:0 6px;white-space:nowrap}
+.row span{overflow:hidden;text-overflow:ellipsis}
+.row .r{text-align:right}
+.hrow{display:grid;grid-template-columns:76px 1fr 40px;gap:6px;height:14px;padding:0 6px;align-items:center}
+.hrow>:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hrow .bar{height:6px;background:rgba(var(--rgb),.75);box-shadow:0 0 6px rgba(var(--rgb),.6);width:0;transition:width .4s}
+.hrow .r{text-align:right}
+.frow{display:grid;grid-template-columns:1fr 46px;gap:6px;height:13px;padding:0 6px;white-space:nowrap}
+.frow span{overflow:hidden;text-overflow:ellipsis}
+.arow{padding:1px 6px;height:26px;overflow:hidden}
+.arow b{font-weight:normal;color:#5dffa8}
+.arow div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+canvas.mini{display:block;width:100%;height:46px}
+canvas.wave{display:block;width:100%;height:58px}
+.gauge{display:flex;gap:10px;align-items:center;padding:6px}
+.gauge canvas{width:76px;height:76px;flex:none}
+#tele{flex:1;display:grid;grid-template-columns:auto 1fr;gap:2px 8px;font-size:10px}
+#tele b{font-weight:normal;color:#fff;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#foot{position:absolute;left:10px;right:10px;bottom:8px;height:20px;display:flex;justify-content:space-between;align-items:center;padding:0 10px;letter-spacing:.14em;font-size:10px}
+#keys{position:absolute;right:14px;bottom:34px;text-align:right;color:#3b5163;font-size:9px;letter-spacing:.08em;line-height:1.5}
+#banner{position:absolute;top:44px;left:50%;transform:translateX(-50%);padding:4px 22px;border:1px solid #ffb547;color:#ffb547;letter-spacing:.3em;font-size:12px;background:rgba(20,12,2,.7);animation:blink 1s infinite;display:none}
+#banner.lost{border-color:#ff5470;color:#ff5470;background:rgba(24,4,8,.7)}
+.cb{position:absolute;width:20px;height:20px;border:2px solid rgba(var(--rgb),.8);transition:border-color .7s}
+.cb.a{left:3px;top:3px;border-right:0;border-bottom:0}.cb.b{right:3px;top:3px;border-left:0;border-bottom:0}
+.cb.c{left:3px;bottom:3px;border-right:0;border-top:0}.cb.d{right:3px;bottom:3px;border-left:0;border-top:0}
+#crt{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.65) 100%)}
+@media(max-width:1099px){#right,#keys{display:none}#headline{right:14px}}
+@media(max-width:699px){.p-hist,.p-spark,#h-sub{display:none}#hdr{gap:10px}#hl-main{font-size:22px}}
+@media(max-height:660px){.p-ag{display:none}}
+@media(max-height:560px){.p-files{display:none}}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="hud">
+  <div id="hdr" class="panel"><b id="h-title">◢ CORTEX // VORTEX</b><span id="h-sub" class="dim"></span><span class="sp"></span><span><i class="dot idle" id="h-dot"></i><span id="h-state">IDLE</span></span><span id="clock">00:00:00</span></div>
+  <div id="headline"><div id="hl-main"></div><div id="hl-sub"></div></div>
+  <div id="left">
+    <section class="panel"><h3><span>Live log</span><span id="log-n"></span></h3><div class="body" id="log"></div></section>
+    <section class="panel p-hist"><h3><span>Tool histogram</span><span id="hist-n"></span></h3><div class="body" id="hist"></div></section>
+    <section class="panel p-spark"><h3><span>Calls / min</span><span id="cpm-n"></span></h3><canvas class="mini" id="cv-spark" width="440" height="92"></canvas></section>
+  </div>
+  <div id="right">
+    <section class="panel"><h3><span>Telemetry</span><span id="tl-n"></span></h3><div class="gauge"><canvas id="cv-gauge" width="152" height="152"></canvas>
+      <div id="tele"><span class="dim">CTX</span><b id="t-ctx">--</b><span class="dim">SPEND</span><b id="t-cost">--</b><span class="dim">RATE</span><b id="t-rate">--</b><span class="dim">MODEL</span><b id="t-model">--</b></div></div></section>
+    <section class="panel"><h3><span>Think / text signal</span><span id="wv-n"></span></h3><canvas class="wave" id="cv-wave" width="440" height="116"></canvas></section>
+    <section class="panel p-files"><h3><span>Files</span><span>R / E</span></h3><div class="body" id="files"></div></section>
+    <section class="panel p-ag"><h3><span>Agents</span><span id="ag-n"></span></h3><div class="body" id="agents"></div></section>
+  </div>
+  <div id="foot" class="panel"><span id="f-left"></span><span class="dim">ZERO-TOKEN TELEMETRY</span></div>
+  <div id="keys">1-4 SCENE · L LIVE · SPACE AUTO<br>F FULLSCREEN · H HIDE HUD</div>
+  <div id="banner"></div>
+  <i class="cb a"></i><i class="cb b"></i><i class="cb c"></i><i class="cb d"></i>
+</div>
+<div id="crt"></div>
+<script>
+'use strict';
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+function hash32(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
+const hashAngle = s => hash32(String(s)) / 4294967296 * TAU;
+const baseName = p => { const a = String(p || '').split(/[\\/]/).filter(Boolean); return a.length ? a[a.length - 1] : String(p || ''); };
+const normPath = p => String(p || '').replace(/\\/g, '/').toLowerCase();
+const isIdle = (snap, now) => !snap || (snap.status === 'idle' && now - snap.lastEventAt > 10000);
+function diffNew(seen, calls, now, first) {
+  const out = [];
+  for (const c of calls) {
+    if (seen.has(c.id)) continue;
+    seen.add(c.id);
+    if (!first || (!c.endedAt && now - c.startedAt < 3000)) out.push(c);
+  }
+  if (seen.size > 1000) { const ids = new Set(calls.map(c => c.id)); for (const k of seen) if (!ids.has(k)) seen.delete(k); }
+  return out;
+}
+const FILE_TOOLS = new Set(['Read', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+const fmtNum = n => Math.round(n || 0).toLocaleString('en-US');
+const pad2 = n => String(n).padStart(2, '0');
+const trunc = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+function fmtClock(ms) { const d = new Date(ms); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); }
+function fmtDur(ms) { if (ms < 1000) return Math.round(ms) + 'ms'; const s = ms / 1000; if (s < 60) return s.toFixed(1) + 's'; return Math.floor(s / 60) + 'm' + pad2(Math.floor(s % 60)); }
+function shortTarget(c) { return FILE_TOOLS.has(c.tool) ? baseName(c.target) : String(c.target || '').replace(/\s+/g, ' '); }
+
+const $ = id => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+const DEMO = Q.get('demo') === '1';
+const PIN_MAP = { vortex: 0, constellation: 1, city: 2, signal: 3, live: 'live' };
+const S = {
+  snap: null, lost: false, pin: Q.has('scene') && Q.get('scene') in PIN_MAP ? PIN_MAP[Q.get('scene')] : null,
+  seen: new Set(), newCalls: [], eT: 0, eX: 0, hud: true
+};
+
+const cv = $('scene'), ctx = cv.getContext('2d', { alpha: false });
+let W = 0, H = 0, DPR = 1, A = 1, bgGrad = null, AX0 = 0, AX1 = 0, AY0 = 0, AY1 = 0, AW = 0, AH = 0, ACX = 0, ACY = 0;
+function layout() {
+  AX0 = 256; AX1 = W < 1100 ? W - 14 : W - 256; AY0 = 100; AY1 = H - 40;
+  if (AX1 - AX0 < 300) AX0 = Math.max(0, AX1 - 300);
+  AW = AX1 - AX0; AH = AY1 - AY0; ACX = AX0 + AW * .5; ACY = AY0 + AH * .5;
+}
+const rgbOf = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const rgba = (h, a) => { const c = rgbOf(h); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
+const sprites = {};
+function spr(hex) {
+  if (sprites[hex]) return sprites[hex];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), [r, gg, b] = rgbOf(hex);
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, `rgba(${(r + 255) >> 1},${(gg + 255) >> 1},${(b + 255) >> 1},1)`);
+  gr.addColorStop(.18, `rgba(${r},${gg},${b},.75)`);
+  gr.addColorStop(.5, `rgba(${r},${gg},${b},.18)`);
+  gr.addColorStop(1, `rgba(${r},${gg},${b},0)`);
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return sprites[hex] = c;
+}
+function dot(s, x, y, r, a) { if (a <= 0 || r <= 0) return; ctx.globalAlpha = Math.min(1, a * A); ctx.drawImage(s, x - r, y - r, r * 2, r * 2); }
+function line(x1, y1, x2, y2, col, w, a) { ctx.globalAlpha = Math.min(1, a * A); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+function txt(s, x, y, col, a, align, font) { ctx.globalAlpha = Math.min(1, a * A); ctx.fillStyle = col; ctx.textAlign = align || 'left'; ctx.font = font || '10px ui-monospace,Consolas,monospace'; ctx.fillText(s, x, y); }
+function box(x, y, w, h, col, a) { ctx.globalAlpha = Math.min(1, a * A); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, w, h); ctx.globalAlpha = Math.min(1, a * A * .12); ctx.fillStyle = col; ctx.fillRect(x, y, w, h); }
+function tag(x, y, s, col, a, align) {
+  ctx.font = '10px ui-monospace,Consolas,monospace';
+  const w = Math.ceil(ctx.measureText(s).width) + 12, bx = align === 'right' ? x - w : x;
+  box(bx, y - 8, w, 16, col, a); txt(s, bx + 6, y + 3, col, a * 1.1); return w;
+}
+function bez(w, o, t) {
+  const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+  bez.x = a * w[o] + b * w[o + 2] + c * w[o + 4] + d * w[o + 6];
+  bez.y = a * w[o + 1] + b * w[o + 3] + c * w[o + 5] + d * w[o + 7];
+}
+
+const Vortex = {
+  name: 'VORTEX', accent: '#ff4fd8', sub: 'ACCRETION FIELD · AMBIENT', N: 6000, M: 1400,
+  init() {
+    const N = this.N, M = this.M;
+    this.r = new Float32Array(N); this.a = new Float32Array(N); this.y = new Float32Array(N); this.s = new Float32Array(N); this.c = new Uint8Array(N);
+    for (let i = 0; i < N; i++) {
+      const r = 26 + Math.pow(Math.random(), 1.6) * 330;
+      this.r[i] = r; this.a[i] = Math.random() * TAU;
+      this.y[i] = (Math.random() - .5) * (4 + r * .06) * Math.random();
+      this.s[i] = .6 + Math.random() * 1.4;
+      this.c[i] = Math.random() < .07 ? 2 : Math.random() < .35 ? 1 : 0;
+    }
+    this.fu = new Float32Array(M); this.fa = new Float32Array(M); this.fv = new Float32Array(M); this.fd = new Int8Array(M);
+    for (let i = 0; i < M; i++) { this.fu[i] = Math.random(); this.fa[i] = Math.random() * TAU; this.fv[i] = .07 + Math.random() * .16; this.fd[i] = i & 1 ? 1 : -1; }
+    this.rings = []; this.ringT = 0; this.t = 0; this.yaw = 0; this.tilt = .34;
+    this.sp = [spr('#ff4fd8'), spr('#ffb3f0'), spr('#ffffff')];
+  },
+  proj(x, y, z) {
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
+    const X = x * cy + z * sy; let Z = -x * sy + z * cy;
+    const ct = Math.cos(this.tilt), st = Math.sin(this.tilt);
+    const Y = y * ct - Z * st; Z = y * st + Z * ct;
+    const p = 900 / (900 + Z), k = this.k;
+    this.px = ACX + X * p * k; this.py = ACY - Y * p * k; this.ps = p;
+  },
+  update(dt) {
+    this.t += dt; this.k = Math.min(AW / 1000, AH / 640);
+    this.yaw = Math.sin(this.t * .11) * .35; this.tilt = .32 + Math.sin(this.t * .17) * .07;
+    for (let i = 0; i < this.N; i++) this.a[i] += dt * 520 / Math.pow(this.r[i], 1.5);
+    for (let i = 0; i < this.M; i++) {
+      this.fu[i] += dt * this.fv[i]; if (this.fu[i] > 1) this.fu[i] = 0;
+      this.fa[i] += dt * 5 / (.25 + this.fu[i]);
+    }
+    this.ringT -= dt; if (this.ringT <= 0) { this.rings.push(0); this.ringT = 2.4; }
+    for (let i = 0; i < this.rings.length; i++) this.rings[i] += dt * 130;
+    while (this.rings.length && this.rings[0] > 400) this.rings.shift();
+  },
+  draw(t) {
+    const sp = this.sp, N = this.N, M = this.M;
+    for (let i = 0; i < N; i++) {
+      const r = this.r[i], a = this.a[i];
+      this.proj(Math.cos(a) * r, this.y[i], Math.sin(a) * r);
+      const inner = 1.25 - r / 380 * .8;
+      dot(sp[this.c[i]], this.px, this.py, this.s[i] * this.ps * 3.2 * (1.2 - r / 600), (.28 + .4 * inner) * (.6 + this.ps * .4));
+    }
+    for (let i = 0; i < M; i++) {
+      const u = this.fu[i], rad = 12 + 190 * Math.pow(u, 1.8), a = this.fa[i];
+      this.proj(Math.cos(a) * rad, this.fd[i] * u * 330, Math.sin(a) * rad);
+      dot(sp[i % 5 === 0 ? 2 : 1], this.px, this.py, 2.8 * this.ps + 1, (1 - u) * .75);
+    }
+    this.proj(0, 0, 0); const cx = this.px, cy = this.py, pulse = 1 + .18 * Math.sin(t * 3.1);
+    dot(sp[0], cx, cy, 170 * pulse * this.k, .55); dot(sp[1], cx, cy, 70 * pulse * this.k, .9); dot(sp[2], cx, cy, 30 * pulse * this.k, 1);
+    ctx.lineWidth = 1.2; ctx.strokeStyle = '#ff7fe6';
+    for (const rr of this.rings) {
+      ctx.globalAlpha = Math.min(1, (1 - rr / 400) * .6 * A); ctx.beginPath();
+      for (let j = 0; j <= 60; j++) { const a = j / 60 * TAU; this.proj(Math.cos(a) * rr, 0, Math.sin(a) * rr); j ? ctx.lineTo(this.px, this.py) : ctx.moveTo(this.px, this.py); }
+      ctx.stroke();
+    }
+    const sn = S.snap, ctxp = sn && sn.usage && sn.usage.contextPct, cost = sn && sn.usage && sn.usage.costUsd;
+    const items = [
+      ['TOTAL CALLS', fmtNum(sn ? sn.totalCalls : 0), 90, 1.0, .27, .28],
+      ['FILES TOUCHED', fmtNum(sn ? sn.files.length : 0), 170, 3.2, .73, .27],
+      ['CONTEXT', ctxp != null ? Math.round(ctxp) + '%' : '--', 240, 4.4, .27, .73],
+      ['SPEND', cost != null ? '$' + cost.toFixed(2) : '--', 300, 5.5, .73, .72]];
+    for (const it of items) {
+      const ang = it[3] + this.t * 520 / Math.pow(it[2], 1.5);
+      this.proj(Math.cos(ang) * it[2], 0, Math.sin(ang) * it[2]);
+      const bx = clamp(AX0 + AW * it[4], AX0 + 70, AX1 - 70), by = AY0 + AH * it[5], left = bx < this.px;
+      const ex = left ? bx + 70 : bx - 70;
+      line(this.px, this.py, ex, by, '#ffb3f0', 1, .55); line(ex, by, left ? bx + 64 : bx - 64, by, '#ffb3f0', 1, .55);
+      dot(sp[2], this.px, this.py, 9, .9); dot(sp[0], this.px, this.py, 22, .8);
+      box(bx - 64, by - 22, 128, 44, '#ff4fd8', .8);
+      txt(it[0], bx - 56, by - 8, '#ffb3f0', .8, 'left', '9px ui-monospace,Consolas,monospace');
+      txt(it[1], bx - 56, by + 13, '#fff', 1, 'left', 'bold 17px ui-monospace,Consolas,monospace');
+    }
+  }
+};
+
+const FALLBACK = ['CLAUDE.md', 'memory.md', 'notes/', 'skills/', 'inbox.md', 'decisions.md', 'rules/', 'settings.json'];
+const Const = {
+  name: 'CONSTELLATION', accent: '#ffb547', sub: 'KNOWLEDGE GRAPH · AMBIENT', N: 5000,
+  init() {
+    const N = this.N;
+    this.cl = new Uint16Array(N); this.dx = new Float32Array(N); this.dy = new Float32Array(N); this.ph = new Float32Array(N);
+    this.z = new Float32Array(N); this.sz = new Float32Array(N); this.c = new Uint8Array(N);
+    const g = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+    for (let i = 0; i < N; i++) {
+      this.cl[i] = Math.random() < .3 ? 0 : 1 + Math.floor(Math.random() * 15);
+      this.dx[i] = g() * 80; this.dy[i] = g() * 50; this.ph[i] = Math.random() * TAU;
+      this.z[i] = .4 + Math.random() * 1.2; this.sz[i] = .5 + Math.random() * 1.3; this.c[i] = Math.random() < .06 ? 3 : Math.random() < .4 ? 1 : 0;
+    }
+    this.sp = [spr('#ffb547'), spr('#ffd1a8'), spr('#ff8f5a'), spr('#fff3dc')];
+    this.nodes = []; this.sig = ''; this.links = []; this.pk = []; this.t = 0;
+    this.nx = []; this.ny = []; this.nc = []; this.ns = []; this.nsc = [];
+    this.rays = Array.from({ length: 54 }, () => ({ a: Math.random() * TAU, l: 50 + Math.random() * 110, p: Math.random() * TAU }));
+  },
+  syncNodes() {
+    const sn = S.snap; let items;
+    if (sn && sn.files.length) { const seen = new Set(); items = []; for (const f of sn.files) { if (seen.has(f.name)) continue; seen.add(f.name); items.push({ name: f.name, act: f.reads + f.edits }); } }
+    else items = FALLBACK.map((n, i) => ({ name: n, act: FALLBACK.length - i }));
+    for (const n of FALLBACK) if (items.length < 9 && !items.some(i => i.name === n)) items.push({ name: n, act: 1 });
+    items = items.slice(0, 16).sort((a, b) => b.act - a.act);
+    const old = new Map(this.nodes.map(n => [n.name, n]));
+    this.nodes = items.map(it => { const n = old.get(it.name) || { name: it.name, x: 0, y: 0 }; n.act = it.act; return n; });
+    const sig = items.map(i => i.name).join('|');
+    if (sig === this.sig) return;
+    this.sig = sig; this.links = [];
+    for (let i = 1; i < this.nodes.length; i++) {
+      this.links.push([0, i]);
+      if (i >= 2) this.links.push([i, i - 1]);
+      if (i >= 3) this.links.push([i, hash32(this.nodes[i].name) % (i - 1) + 1]);
+    }
+    this.pk = this.links.map(() => ({ t: Math.random(), v: .1 + Math.random() * .18 }));
+  },
+  update(dt) {
+    this.t += dt; this.syncNodes();
+    const nn = this.nodes.length, hw = AW * .44, hh = AH * .46, bs = clamp(AW / 1100, .55, 1.3), max = Math.max(1, this.nodes[0].act);
+    for (let i = 0; i < nn; i++) {
+      const n = this.nodes[i];
+      const tx = i === 0 ? -.2 : Math.cos(i * 2.39996 + .6) * (.45 + .04 * i), ty = i === 0 ? 0 : Math.sin(i * 2.39996 + .6) * (.45 + .04 * i) * .8;
+      n.x = lerp(n.x, tx, Math.min(1, dt * 1.5)); n.y = lerp(n.y, ty, Math.min(1, dt * 1.5));
+      const ox = Math.sin(this.t * .05) * 26, oy = Math.cos(this.t * .04) * 14, par = i === 0 ? 1 : .6 + (i % 4) * .15;
+      this.nx[i] = AX0 + AW * .46 + n.x * hw + ox * par; this.ny[i] = ACY + n.y * hh + oy * par;
+      const ang = this.t * .06 * (1 + i % 3 * .35) + i; this.nc[i] = Math.cos(ang); this.ns[i] = Math.sin(ang);
+      this.nsc[i] = (.65 + .7 * Math.sqrt(n.act / max)) * (i === 0 ? 1.4 : 1) * bs;
+    }
+    for (const p of this.pk) { p.t += dt * p.v; if (p.t > 1) p.t -= 1; }
+  },
+  draw(t) {
+    const sp = this.sp, nn = this.nodes.length, N = this.N;
+    const ox = Math.sin(this.t * .05) * 26, oy = Math.cos(this.t * .04) * 14;
+    for (let i = 0; i < N; i++) {
+      const j = this.cl[i] % nn, ph = this.ph[i], br = 1 + .14 * Math.sin(this.t * .4 + ph);
+      const dx = this.dx[i] * br, dy = this.dy[i] * br, c = this.nc[j], s = this.ns[j], k = this.nsc[j];
+      const x = this.nx[j] + (dx * c - dy * s) * k + ox * (this.z[i] - 1) * .5, y = this.ny[j] + (dx * s + dy * c) * k + oy * (this.z[i] - 1) * .5;
+      dot(sp[this.c[i]], x, y, this.sz[i] * 2.4, .22 + .2 * Math.sin(this.t * .8 + ph));
+    }
+    ctx.lineWidth = 1;
+    for (const [a, b] of this.links) line(this.nx[a], this.ny[a], this.nx[b], this.ny[b], "#ffb547", 1, .38);
+    for (let k = 0; k < this.links.length; k++) {
+      const [a, b] = this.links[k], p = this.pk[k].t;
+      const x = lerp(this.nx[a], this.nx[b], p), y = lerp(this.ny[a], this.ny[b], p);
+      dot(sp[3], x, y, 9, .95); dot(sp[1], x, y, 18, .5);
+    }
+    const hx = this.nx[0], hy = this.ny[0];
+    for (const r of this.rays) {
+      const L = r.l * (.55 + .45 * Math.sin(this.t * 1.3 + r.p)), ex = hx + Math.cos(r.a) * L, ey = hy + Math.sin(r.a) * L;
+      line(hx, hy, ex, ey, '#ffd1a8', .8, .35); dot(sp[3], ex, ey, 3, .7);
+    }
+    for (let i = 0; i < nn; i++) {
+      const n = this.nodes[i], r = 5 + Math.sqrt(n.act) * 2 + (i === 0 ? 8 : 0);
+      dot(sp[0], this.nx[i], this.ny[i], r * 3.2, .8); dot(sp[3], this.nx[i], this.ny[i], r * 1.2, 1);
+      if (i) txt(n.name, this.nx[i] + r + 4, this.ny[i] - r, '#ffd1a8', .85);
+    }
+    dot(sp[0], hx, hy, 120, .5 + .15 * Math.sin(t * 2)); dot(sp[3], hx, hy, 40, 1);
+    const ex = AX1 - 8, g = ctx.createLinearGradient(hx, 0, ex, 0);
+    g.addColorStop(0, 'rgba(255,181,71,.9)'); g.addColorStop(1, 'rgba(255,181,71,.15)');
+    ctx.globalAlpha = A; ctx.strokeStyle = g; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, hy); ctx.stroke();
+    line(hx, hy, ex, hy, '#fff3dc', .5, .6);
+    const lp = (t * .25) % 1; dot(sp[3], lerp(hx, ex, lp), hy, 14, 1);
+    dot(sp[2], ex, hy, 10, .9);
+    txt(this.nodes[0].name + ' / LOADED', ex, hy - 10, '#ffd1a8', 1, 'right', 'bold 12px ui-monospace,Consolas,monospace');
+    txt('ACTIVITY ' + fmtNum(this.nodes[0].act) + ' · NODES ' + nn, ex, hy + 16, '#ffb547', .7, 'right', '9px ui-monospace,Consolas,monospace');
+  }
+};
+
+const City = {
+  name: 'CITY', accent: '#cfd8e3', sub: 'POINT CLOUD · AMBIENT', NB: 0,
+  init() {
+    const bx = [], bz = [], bw = [], bd = [], bt = [], isT = [];
+    const towers = [[0, 0], [-44, 0], [44, 0], [0, -44], [0, 44]];
+    towers.forEach(t => { bx.push(t[0]); bz.push(t[1]); bw.push(15); bd.push(15); bt.push(300); isT.push(1); });
+    for (let gx = -6; gx <= 6; gx++) for (let gz = -6; gz <= 6; gz++) {
+      if (Math.abs(gx) <= 1 && Math.abs(gz) <= 1) continue;
+      const x = gx * 44, z = gz * 44, d = Math.hypot(x, z);
+      bx.push(x); bz.push(z); bw.push(6 + Math.random() * 8); bd.push(6 + Math.random() * 8);
+      bt.push((10 + Math.random() * Math.random() * 100) * clamp(1.15 - d / 420, .25, 1)); isT.push(0);
+    }
+    const NB = this.NB = bx.length;
+    this.bx = Float32Array.from(bx); this.bz = Float32Array.from(bz); this.bt = Float32Array.from(bt); this.bh = Float32Array.from(bt);
+    const P = 9000; this.P = P;
+    this.pb = new Uint16Array(P); this.lx = new Float32Array(P); this.lz = new Float32Array(P); this.vv = new Float32Array(P); this.ty = new Uint8Array(P); this.ph = new Float32Array(P);
+    for (let i = 0; i < P; i++) {
+      const b = i < 2000 ? Math.floor(i / 400) : 5 + Math.floor(Math.random() * (NB - 5));
+      const w = bw[b], d = bd[b], q = Math.random(); let x, z, v, ty = 0;
+      if (q < .42) { const s = Math.floor(Math.random() * 4), u = Math.random() * 2 - 1; v = Math.random(); if (s < 2) { x = u * w; z = s ? d : -d; } else { z = u * d; x = s === 2 ? w : -w; } }
+      else if (q < .66) { const c = Math.floor(Math.random() * 4); x = c & 1 ? w : -w; z = c & 2 ? d : -d; v = Math.random(); ty = 1; }
+      else if (q < .78) { x = (Math.random() * 2 - 1) * w; z = (Math.random() * 2 - 1) * d; v = 1; ty = 1; }
+      else { const s = Math.floor(Math.random() * 4), u = Math.round((Math.random() * 2 - 1) * 3) / 3; v = Math.floor(Math.random() * 12) / 12 + .03; if (s < 2) { x = u * w; z = s ? d : -d; } else { z = u * d; x = s === 2 ? w : -w; } ty = 2; }
+      this.pb[i] = b; this.lx[i] = x; this.lz[i] = z; this.vv[i] = v; this.ty[i] = ty; this.ph[i] = Math.random();
+    }
+    this.sp = [spr('#cfd8e3'), spr('#ffffff'), spr('#ff3b3b')];
+    this.t = 0; this.tools = [];
+  },
+  update(dt) {
+    this.t += dt;
+    const tc = S.snap ? S.snap.toolCounts : {};
+    let arr = Object.entries(tc).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    if (!arr.length) arr = ['READ', 'EDIT', 'BASH', 'GREP', 'WRITE'].map(n => [n, 0]);
+    this.tools = arr; const mx = Math.max(1, arr[0][1]);
+    for (let i = 0; i < 5; i++) this.bt[i] = arr[i] ? 170 + 260 * arr[i][1] / mx : 110;
+    for (let i = 0; i < this.NB; i++) this.bh[i] += (this.bt[i] - this.bh[i]) * Math.min(1, dt * 2);
+  },
+  view(X, Y, Z) {
+    const th = this.t * .1, c = Math.cos(th), s = Math.sin(th), cp = Math.cos(.42), sp = Math.sin(.42);
+    const rx = X * c - Z * s, rz = X * s + Z * c, yy = Y - 150;
+    const z2 = rz * cp - yy * sp + 560, y2 = yy * cp + rz * sp, f = 800 * Math.min(AW / 1100, AH / 780) / z2;
+    this.px = ACX + rx * f; this.py = ACY + AH * .02 - y2 * f; this.pf = f;
+  },
+  draw(t) {
+    const sp = this.sp, P = this.P, scan = (1 - (t * .1) % 1) * 360;
+    for (let gI = -7; gI <= 7; gI++) {
+      const g = gI * 44 - 22;
+      this.view(g, 0, -320); const ax = this.px, ay = this.py; this.view(g, 0, 320); line(ax, ay, this.px, this.py, '#cfd8e3', 1, .1);
+      this.view(-320, 0, g); const bx = this.px, by = this.py; this.view(320, 0, g); line(bx, by, this.px, this.py, '#cfd8e3', 1, .1);
+    }
+    for (let i = 0; i < P; i++) {
+      const b = this.pb[i], Y = this.vv[i] * this.bh[b];
+      this.view(this.bx[b] + this.lx[i], Y, this.bz[b] + this.lz[i]);
+      const f = this.pf, ty = this.ty[i], big = b < 5, hit = Math.abs(Y - scan) < 12;
+      if (hit) { dot(sp[1], this.px, this.py, 5 * f * 2.2, 1); continue; }
+      if (ty === 2) dot(sp[1], this.px, this.py, 2.4 * f * 2, .15 + .85 * Math.max(0, Math.sin(t * (.6 + this.ph[i] * 2.5) + this.ph[i] * 60)));
+      else dot(sp[ty], this.px, this.py, (ty ? 2.4 : 1.8) * f * 2 * (big ? 1.3 : 1), big ? 1 : ty ? .8 : .45);
+    }
+    const tp = this.tools.map((tl, i) => { this.view(this.bx[i], this.bh[i], this.bz[i]); return { tl, i, x: this.px, y: this.py, f: this.pf }; });
+    tp.sort((a, b) => a.x - b.x);
+    const gap = Math.min(165, AW / (tp.length + .5));
+    tp.forEach((o, k) => {
+      const on = Math.sin(t * 3 + o.i * 1.3) > 0, lab = o.tl[0].toUpperCase() + ' / ' + fmtNum(o.tl[1]);
+      dot(sp[2], o.x, o.y, 16 * o.f, on ? 1 : .15);
+      ctx.font = 'bold 13px ui-monospace,Consolas,monospace';
+      const lw = Math.ceil(ctx.measureText(lab).width) + 14, cxl = ACX + (k - (tp.length - 1) / 2) * gap, ly = AY0 + 16 + (k & 1) * 30, bx0 = clamp(cxl - lw / 2, AX0, AX1 - lw);
+      line(o.x, o.y - 6, bx0 + lw / 2, ly + 11, '#ffffff', 1, .6);
+      box(bx0, ly - 11, lw, 22, '#cfd8e3', 1); txt(lab, bx0 + 7, ly + 5, '#ffffff', 1, 'left', 'bold 13px ui-monospace,Consolas,monospace');
+    });
+  }
+};
+
+const Signal = {
+  name: 'SIGNAL', accent: '#5dffa8', sub: 'WIRE BUNDLE · AMBIENT', NW: 150,
+  init() { this.t = 0; this.sp = { g: spr('#5dffa8'), y: spr('#ffd166'), w: spr('#ffffff') }; this.resize(); },
+  resize() {
+    const n = this.NW, cx = ACX, cy = ACY;
+    this.w = new Float32Array(n * 8); this.side = new Uint8Array(n); this.pt = new Float32Array(n * 2); this.pv = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      const top = i & 1, k = i >> 1, x0 = W * (.01 + .98 * (k + Math.random() * .6) / (n / 2)), y0 = top ? -10 : H + 10, o = i * 8;
+      const j = (Math.random() - .5) * 60;
+      this.w.set([x0, y0, x0 + j, lerp(y0, cy, .6), cx + (x0 - cx) * .22, cy + (top ? -1 : 1) * H * .08, cx, cy], o);
+      this.side[i] = x0 < cx ? 0 : 1;
+      this.pt[i * 2] = Math.random(); this.pt[i * 2 + 1] = Math.random();
+      this.pv[i * 2] = .08 + Math.random() * .22; this.pv[i * 2 + 1] = .08 + Math.random() * .22;
+    }
+  },
+  update(dt) {
+    this.t += dt;
+    for (let i = 0; i < this.pt.length; i++) { this.pt[i] += this.pv[i] * dt; if (this.pt[i] > 1) this.pt[i] -= 1; }
+  },
+  draw(t) {
+    const n = this.NW, cx = ACX, cy = ACY, w = this.w, sp = this.sp;
+    for (const side of [0, 1]) {
+      const col = side ? '#ffd166' : '#5dffa8';
+      for (const [lw, a] of [[3.5, .05], [.8, .28]]) {
+        ctx.globalAlpha = a * A; ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
+        for (let i = 0; i < n; i++) if (this.side[i] === side) { const o = i * 8; ctx.moveTo(w[o], w[o + 1]); ctx.bezierCurveTo(w[o + 2], w[o + 3], w[o + 4], w[o + 5], w[o + 6], w[o + 7]); }
+        ctx.stroke();
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const s = this.side[i] ? sp.y : sp.g;
+      for (let k = 0; k < 2; k++) { const p = this.pt[i * 2 + k]; bez(w, i * 8, p); dot(s, bez.x, bez.y, 6 + p * 5, .35 + p * .65); if (k === 0) dot(sp.w, bez.x, bez.y, 2.5, p); }
+    }
+    const R = Math.min(AW, AH) * .3, u = Math.min(1.3, Math.min(AW, AH) / 640);
+    dot(sp.w, cx, cy, R * .55, .55); dot(sp.g, cx - 20, cy, R * .9, .25); dot(sp.y, cx + 20, cy, R * .9, .25);
+    for (let k = 0; k < 12; k++) {
+      const a = t * .25 + k * TAU / 12, L = R * (k & 1 ? .6 : 1), hw = k & 1 ? 2.5 : 4;
+      const ex = cx + Math.cos(a) * L, ey = cy + Math.sin(a) * L, px = -Math.sin(a) * hw, py = Math.cos(a) * hw;
+      const g = ctx.createLinearGradient(cx, cy, ex, ey); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalAlpha = A; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(cx + px, cy + py); ctx.lineTo(ex, ey); ctx.lineTo(cx - px, cy - py); ctx.closePath(); ctx.fill();
+    }
+    dot(sp.w, cx, cy, 34 + 6 * Math.sin(t * 4), 1);
+    const sn = S.snap, names = [];
+    if (sn) for (let i = sn.calls.length - 1; i >= 0 && names.length < 4; i--) { const u = sn.calls[i].tool.toUpperCase(); if (!names.includes(u)) names.push(u); }
+    for (const f of ['READ', 'EDIT', 'BASH', 'GREP']) if (names.length < 4 && !names.includes(f)) names.push(f);
+    const pos = [[-150, -62], [110, -76], [-130, 70], [100, 62]];
+    names.forEach((nm, i) => { const dx = pos[i][0] * u, dy = pos[i][1] * u; line(cx, cy, cx + dx, cy + dy, '#5dffa8', 1, .3); tag(dx < 0 ? cx + dx : cx + dx, cy + dy, nm, '#5dffa8', .95, dx < 0 ? 'right' : 'left'); });
+  }
+};
+
+const TOOL_COL = { Edit: '#ff8a4c', Write: '#ff8a4c', MultiEdit: '#ff8a4c', NotebookEdit: '#ff8a4c', Read: '#7ad7ff', Bash: '#ffd166', Grep: '#b49cff', Glob: '#b49cff', Agent: '#5dffa8' };
+const toolCol = t => TOOL_COL[t] || '#7ad7ff';
+const Live = {
+  name: 'LIVE', accent: '#7ad7ff', sub: 'REAL-TIME ACTIVITY', N: 4200, B: 1500,
+  init() {
+    const N = this.N, B = this.B;
+    this.r = new Float32Array(N); this.a = new Float32Array(N); this.o = new Float32Array(N); this.sz = new Float32Array(N);
+    for (let i = 0; i < N; i++) { const r = 24 + Math.pow(Math.random(), 1.4) * 170; this.r[i] = r; this.a[i] = Math.random() * TAU; this.o[i] = (70 / (r + 20)) * (.6 + Math.random() * .8); this.sz[i] = .6 + Math.random() * 1.2; }
+    this.bx = new Float32Array(B); this.by = new Float32Array(B); this.bvx = new Float32Array(B); this.bvy = new Float32Array(B); this.bl = new Float32Array(B); this.bc = new Uint8Array(B); this.bi = 0;
+    this.n = 900; this.t = 0; this.pos = new Map(); this.byName = new Map(); this.nodes = []; this.ports = []; this.sats = [];
+    this.sp = { c: spr('#7ad7ff'), w: spr('#ff8a4c'), g: spr('#5dffa8'), r: spr('#ff5470'), h: spr('#ffffff') };
+    this.u = 1; this.cx = 0; this.cy = 0;
+  },
+  orbit(inner, a) {
+    const u = this.u, rx = (inner ? 250 : 390) * u, ry = (inner ? 115 : 170) * u, tl = inner ? -.25 : .2;
+    const ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
+    return [this.cx + ex * Math.cos(tl) - ey * Math.sin(tl), this.cy + ex * Math.sin(tl) + ey * Math.cos(tl)];
+  },
+  callNode(c) { return FILE_TOOLS.has(c.tool) ? (this.pos.get(normPath(c.target)) || this.byName.get(baseName(c.target))) : null; },
+  target(c) { const n = this.callNode(c); return n ? [n.x, n.y] : [AX1 - 100, AY0 + AH * .2]; },
+  burst(c) {
+    const [tx, ty] = this.target(c), dx = tx - this.cx, dy = ty - this.cy, d = Math.hypot(dx, dy) || 1, col = c.isError ? 3 : FILE_TOOLS.has(c.tool) && c.tool !== 'Read' ? 1 : 0;
+    for (let k = 0; k < 70; k++) {
+      const i = this.bi = (this.bi + 1) % this.B, sp = d / .8 * (.6 + Math.random() * .8), a = Math.atan2(dy, dx) + (Math.random() - .5) * .35;
+      this.bx[i] = this.cx; this.by[i] = this.cy; this.bvx[i] = Math.cos(a) * sp; this.bvy[i] = Math.sin(a) * sp; this.bl[i] = .5 + Math.random() * .6; this.bc[i] = col;
+    }
+  },
+  update(dt, t) {
+    this.t += dt; const sn = S.snap, u = this.u = Math.min(1.4, AW / 860, AH / 540);
+    this.cx = ACX; this.cy = ACY;
+    const st = sn ? sn.status : 'idle', sm = st === 'thinking' ? 2.2 : st === 'writing' ? 1.2 : st === 'tool' ? 1.6 : .6;
+    this.sm = sm; this.n += (clamp(900 + (sn ? sn.thinkingChars : 0) / 4, 900, this.N) - this.n) * Math.min(1, dt * 2);
+    for (let i = 0; i < this.N; i++) this.a[i] += dt * this.o[i] * sm;
+    this.pos.clear(); this.byName.clear(); this.nodes = [];
+    const inner = [], outer = [];
+    for (const f of sn ? sn.files : []) { if (f.edits > 0 && inner.length < 10) inner.push(f); else if (outer.length < 16) outer.push(f); }
+    for (const [list, isIn] of [[inner, true], [outer, false]]) for (const f of list) {
+      const a = hashAngle(f.path) + this.t * (isIn ? .07 : .04), [x, y] = this.orbit(isIn, a);
+      const nd = { f, x, y, warm: isIn, r: (3 + Math.sqrt(f.reads + f.edits) * 2.2) * u };
+      this.nodes.push(nd); this.pos.set(normPath(f.path), nd); if (!this.byName.has(f.name)) this.byName.set(f.name, nd);
+    }
+    this.ports = []; this.sats = [];
+    if (sn) {
+      let pi = 0;
+      for (const c of sn.calls) if (!c.endedAt && !this.callNode(c) && pi < 6) this.ports.push({ c, x: AX1 - 8, y: AY0 + 26 + (pi++) * 30 });
+      const ag = sn.agents.filter(a => !a.endedAt).slice(0, 5);
+      ag.forEach((a, i) => { const an = Math.PI * (.2 + .6 * (i + .5) / ag.length), R = AH * .34; this.sats.push({ a, x: clamp(this.cx + Math.cos(an) * R * 1.5, AX0 + 90, AX1 - 90), y: Math.min(AY1 - 30, this.cy + Math.sin(an) * R + Math.sin(this.t * 1.2 + i) * 5) }); });
+    }
+    for (const c of S.newCalls) this.burst(c);
+    S.newCalls.length = 0;
+    for (let i = 0; i < this.B; i++) if (this.bl[i] > 0) { this.bl[i] -= dt; this.bx[i] += this.bvx[i] * dt; this.by[i] += this.bvy[i] * dt; }
+  },
+  beam(x1, y1, x2, y2, col, a, flow, t) {
+    line(x1, y1, x2, y2, col, 5, a * .18); line(x1, y1, x2, y2, col, 1.4, a * .9);
+    if (flow) for (let k = 0; k < 5; k++) { const p = (t * .8 + k / 5) % 1; dot(spr(col), lerp(x1, x2, p), lerp(y1, y2, p), 9, a); dot(this.sp.h, lerp(x1, x2, p), lerp(y1, y2, p), 3, a); }
+  },
+  draw(t) {
+    const cx = this.cx, cy = this.cy, u = this.u, sn = S.snap, sp = this.sp, now = Date.now();
+    for (const inner of [true, false]) {
+      ctx.globalAlpha = .13 * A; ctx.strokeStyle = inner ? '#ff8a4c' : '#7ad7ff'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let j = 0; j <= 80; j++) { const [x, y] = this.orbit(inner, j / 80 * TAU); j ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke();
+    }
+    const n = Math.floor(this.n), ct = Math.cos(.3), stl = Math.sin(.3), hot = this.sm > 1.5;
+    for (let i = 0; i < n; i++) {
+      const r = this.r[i] * u, ex = Math.cos(this.a[i]) * r, ey = Math.sin(this.a[i]) * r * .5;
+      dot(i % 7 === 0 ? sp.h : sp.c, cx + ex * ct - ey * stl, cy + ex * stl + ey * ct, this.sz[i] * 3.6, hot ? .55 : .38);
+    }
+    if (sn) for (const c of sn.calls) {
+      if (!c.endedAt || now - c.endedAt > 6000) continue;
+      const nd = this.callNode(c); if (!nd) continue;
+      this.beam(cx, cy, nd.x, nd.y, c.isError ? '#ff5470' : '#5dffa8', .4 * (1 - (now - c.endedAt) / 6000), false, t);
+    }
+    const run = new Set();
+    if (sn) for (const c of sn.calls) if (!c.endedAt) { const nd = this.callNode(c); if (nd) { run.add(nd); this.beam(cx, cy, nd.x, nd.y, toolCol(c.tool), .9, true, t); } }
+    for (const nd of this.nodes) {
+      const col = nd.warm ? sp.w : sp.c, on = run.has(nd);
+      dot(col, nd.x, nd.y, nd.r * (on ? 6 + Math.sin(t * 8) : 3.6), on ? 1 : .8); dot(sp.h, nd.x, nd.y, nd.r * 1.1, 1);
+      txt(nd.f.name, nd.x + nd.r + 5, nd.y - nd.r - 2, nd.warm ? '#ffc8a8' : '#bfeaff', on ? 1 : .75);
+    }
+    for (const p of this.ports) {
+      const s = (p.c.tool.toUpperCase() + ' ' + shortTarget(p.c)).slice(0, AW < 600 ? 22 : 34), col = toolCol(p.c.tool);
+      ctx.font = '10px ui-monospace,Consolas,monospace'; const w = Math.ceil(ctx.measureText(s).width) + 14;
+      this.beam(cx, cy, p.x - w, p.y, col, .8, true, t); tag(p.x, p.y, s, col, 1, 'right');
+    }
+    this.sats.forEach(s => {
+      ctx.setLineDash([4, 6]); ctx.lineDashOffset = -t * 20; line(cx, cy, s.x, s.y, '#5dffa8', 1, .5); ctx.setLineDash([]);
+      dot(sp.g, s.x, s.y, 26, .9); dot(sp.h, s.x, s.y, 7, 1);
+      txt((s.a.type + ' · ' + trunc(s.a.description, 30)).toUpperCase(), s.x, s.y + 34, '#5dffa8', .95, 'center');
+    });
+    for (let i = 0; i < this.B; i++) if (this.bl[i] > 0) dot([sp.c, sp.w, sp.g, sp.r][this.bc[i]], this.bx[i], this.by[i], 6, Math.min(1, this.bl[i] * 1.6));
+    const pulse = 1 + .15 * Math.sin(t * (this.sm > 1.5 ? 7 : 3));
+    dot(sp.c, cx, cy, 120 * u * pulse, .55); dot(sp.c, cx, cy, 54 * u * pulse, .9); dot(sp.h, cx, cy, 22 * u * pulse, 1);
+  }
+};
+
+const IDLE = [Vortex, Const, City, Signal];
+let cur = null, prev = null, fade = 1, idleIdx = 0, idleT = 0, T = 0;
+function setAccent(hex) {
+  const first = !setAccent.done; setAccent.done = 1;
+  if (first) { document.documentElement.classList.add('nt'); setTimeout(() => document.documentElement.classList.remove('nt'), 60); }
+  const c = rgbOf(hex), r = document.documentElement.style;
+  r.setProperty('--accent', hex); r.setProperty('--rgb', c.join(','));
+}
+function wantScene() {
+  if (S.pin === 'live') return Live;
+  if (typeof S.pin === 'number') return IDLE[S.pin];
+  return isIdle(S.snap, Date.now()) ? IDLE[idleIdx] : Live;
+}
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight; layout();
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  bgGrad = ctx.createRadialGradient(W * .5, H * .5, 0, W * .5, H * .5, Math.hypot(W, H) * .6);
+  bgGrad.addColorStop(0, '#071222'); bgGrad.addColorStop(1, '#010206');
+  Signal.resize && Signal.t !== undefined && Signal.resize();
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) { frame.last = now; return; }
+  const dt = Math.min(.05, (now - (frame.last || now)) / 1000); frame.last = now; T += dt;
+  const w = wantScene();
+  if (typeof S.pin === 'number') idleIdx = S.pin;
+  if (w !== cur) { prev = cur; cur = w; fade = prev ? 0 : 1; setAccent(cur.accent); $('h-title').textContent = '◢ CORTEX // ' + cur.name; $('h-sub').textContent = cur.sub; }
+  if (S.pin === null && IDLE.includes(cur)) { idleT += dt; if (idleT > 25) { idleT = 0; idleIdx = (idleIdx + 1) % IDLE.length; } } else idleT = 0;
+  fade = Math.min(1, fade + dt / 1.5);
+  if (fade >= 1) prev = null;
+  cur.update(dt, T); if (prev) prev.update(dt, T);
+  if (cur !== Live && prev !== Live) S.newCalls.length = 0;
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'lighter';
+  if (prev) { A = 1 - fade; prev.draw(T); }
+  A = prev ? fade : 1; cur.draw(T); A = 1; ctx.globalAlpha = 1;
+  hudFrame(dt, now);
+}
+
+const HW = { spark: $('cv-spark').getContext('2d'), gauge: $('cv-gauge').getContext('2d'), wave: $('cv-wave').getContext('2d') };
+const waveT = new Float32Array(220), waveX = new Float32Array(220);
+let hudAcc = 1;
+function mk(parent, cls, n, cols) {
+  const rows = [];
+  for (let i = 0; i < n; i++) { const r = document.createElement('div'); r.className = cls; const cells = []; for (let j = 0; j < cols; j++) { const s = document.createElement('span'); r.appendChild(s); cells.push(s); } parent.appendChild(r); rows.push(cells); }
+  return rows;
+}
+const logRows = mk($('log'), 'row', 12, 5), filesRows = mk($('files'), 'frow', 8, 2);
+const histRows = mk($('hist'), 'hrow', 8, 3);
+histRows.forEach(c => { c[1].className = 'bar'; c[2].className = 'r'; });
+logRows.forEach(c => c[4].className = 'r');
+const agentRows = []; for (let i = 0; i < 4; i++) { const r = document.createElement('div'); r.className = 'arow'; const a = document.createElement('div'), b = document.createElement('div'); b.className = 'dim'; r.append(a, b); $('agents').appendChild(r); agentRows.push([a, b]); }
+
+function headline(sn, now) {
+  if (!sn) return ['STANDBY', 'AWAITING FIRST SIGNAL'];
+  let main; const run = sn.calls.filter(c => !c.endedAt).pop();
+  if (run) main = run.tool.toUpperCase() + ' ' + trunc(shortTarget(run), 40);
+  else main = sn.status === 'writing' ? 'WRITING' : sn.status === 'idle' ? 'TURN COMPLETE' : 'THINKING';
+  if (isIdle(sn, now)) main = 'STANDBY';
+  const end = sn.status === 'idle' ? sn.lastEventAt : now, el = sn.turnStartedAt ? Math.max(0, end - sn.turnStartedAt) : 0;
+  const mm = Math.floor(el / 60000), ss = Math.floor(el / 1000) % 60;
+  return [main, `TURN ${sn.turn} · T+${pad2(mm)}:${pad2(ss)} · ${sn.totalCalls} CALLS` + (sn.model ? ' · ' + sn.model.toUpperCase() : '')];
+}
+function ring(g, pct) {
+  g.clearRect(0, 0, 152, 152); const col = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#7ad7ff';
+  g.lineWidth = 9; g.strokeStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.arc(76, 76, 58, 0, TAU); g.stroke();
+  if (pct != null) { g.strokeStyle = pct > 85 ? '#ff5470' : col; g.beginPath(); g.arc(76, 76, 58, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(pct, 0, 100) / 100); g.stroke(); }
+  g.fillStyle = '#fff'; g.font = 'bold 28px ui-monospace,Consolas,monospace'; g.textAlign = 'center'; g.fillText(pct != null ? Math.round(pct) + '%' : '--', 76, 86);
+  g.font = '14px ui-monospace,Consolas,monospace'; g.fillStyle = '#58708a'; g.fillText('CONTEXT', 76, 112);
+}
+function hudSlow() {
+  const sn = S.snap, now = Date.now(), idle = isIdle(sn, now);
+  const [m, s] = headline(sn, now); $('hl-main').textContent = m; $('hl-sub').textContent = s;
+  $('h-state').textContent = idle ? 'IDLE' : 'LIVE'; $('h-dot').className = 'dot' + (idle ? ' idle' : '');
+  $('clock').textContent = fmtClock(now);
+  const ban = $('banner');
+  if (S.lost) { ban.textContent = 'LINK LOST — RETRYING'; ban.className = 'lost'; ban.style.display = 'block'; }
+  else if (!sn && !DEMO) { ban.textContent = 'AWAITING LINK'; ban.className = ''; ban.style.display = 'block'; }
+  else ban.style.display = 'none';
+  const u = sn ? sn.usage : {}, calls = sn ? sn.calls : [];
+  const toolName = t => t.replace(/^mcp__.*?__/, '');
+  logRows.forEach((c, i) => {
+    const k = calls[calls.length - 1 - i];
+    if (!k) { c.forEach(x => x.textContent = ''); return; }
+    c[0].textContent = fmtClock(k.startedAt); c[1].textContent = toolName(k.tool).toUpperCase(); c[1].style.color = toolCol(k.tool);
+    c[2].textContent = shortTarget(k); c[3].textContent = !k.endedAt ? '…' : k.isError ? '✗' : '✓';
+    c[3].style.color = !k.endedAt ? '#ffd166' : k.isError ? '#ff5470' : '#5dffa8';
+    c[4].textContent = fmtDur((k.endedAt || now) - k.startedAt);
+  });
+  $('log-n').textContent = calls.length + ' BUF';
+  const tc = sn ? Object.entries(sn.toolCounts).sort((a, b) => b[1] - a[1]).slice(0, 8) : [], mx = tc.length ? tc[0][1] : 1;
+  histRows.forEach((c, i) => { const e = tc[i]; c[0].textContent = e ? toolName(e[0]).toUpperCase() : ''; c[1].style.width = e ? Math.max(2, e[1] / mx * 100) + '%' : '0'; c[2].textContent = e ? fmtNum(e[1]) : ''; });
+  $('hist-n').textContent = sn ? fmtNum(sn.totalCalls) + ' TOT' : '';
+  const files = sn ? sn.files : [];
+  filesRows.forEach((c, i) => { const f = files[i]; c[0].textContent = f ? f.name : ''; c[1].textContent = f ? f.reads + ' / ' + f.edits : ''; c[1].style.textAlign = 'right'; });
+  const ag = sn ? sn.agents.slice(-4).reverse() : [];
+  agentRows.forEach((r, i) => { const a = ag[i]; r[0].textContent = a ? a.type.toUpperCase() + (a.endedAt ? '' : ' · RUNNING') : ''; r[0].style.color = a && !a.endedAt ? '#5dffa8' : '#58708a'; r[1].textContent = a ? trunc(a.description, 34) : ''; });
+  $('ag-n').textContent = sn ? sn.agents.filter(a => !a.endedAt).length + ' RUN' : '';
+  $('t-ctx').textContent = u.contextPct != null ? Math.round(u.contextPct) + '%' : '--';
+  $('t-cost').textContent = u.costUsd != null ? '$' + u.costUsd.toFixed(2) : '--';
+  $('t-rate').textContent = u.ratePct != null ? Math.round(u.ratePct) + '%' : '--';
+  $('t-model').textContent = sn && sn.model ? sn.model : '--';
+  ring(HW.gauge, u.contextPct);
+  $('f-left').textContent = sn ? `TURN ${sn.turn} · CALLS ${sn.totalCalls} · FILES ${sn.files.length} · CTX ${u.contextPct != null ? Math.round(u.contextPct) : '--'}% · $${(u.costUsd || 0).toFixed(2)}` : 'TURN 0 · CALLS 0 · FILES 0 · CTX --% · $0.00';
+  const b = new Array(15).fill(0); for (const c of calls) { const i = 14 - Math.floor((now - c.startedAt) / 60000); if (i >= 0 && i < 15) b[i]++; }
+  const g = HW.spark, mb = Math.max(3, ...b), col = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  g.clearRect(0, 0, 440, 92); g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1; for (let y = 20; y < 92; y += 24) { g.beginPath(); g.moveTo(0, y); g.lineTo(440, y); g.stroke(); }
+  g.beginPath(); b.forEach((v, i) => { const x = 8 + i * (424 / 14), y = 84 - v / mb * 70; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  g.strokeStyle = col; g.lineWidth = 2.5; g.stroke(); g.lineTo(432, 90); g.lineTo(8, 90); g.closePath(); g.globalAlpha = .15; g.fillStyle = col; g.fill(); g.globalAlpha = 1;
+  $('cpm-n').textContent = 'PEAK ' + mb;
+}
+function hudFrame(dt, now) {
+  hudAcc += dt; if (hudAcc > .25) { hudAcc = 0; hudSlow(); }
+  S.eT *= Math.exp(-dt * 2.5); S.eX *= Math.exp(-dt * 2.5);
+  waveT.copyWithin(0, 1); waveX.copyWithin(0, 1);
+  waveT[219] = S.eT * (Math.sin(T * 53) * .6 + (Math.random() - .5) * .9); waveX[219] = S.eX * (Math.sin(T * 31) * .7 + (Math.random() - .5) * .6);
+  const g = HW.wave, col = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  g.clearRect(0, 0, 440, 116); g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1;
+  for (let x = 0; x < 440; x += 44) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 116); g.stroke(); }
+  g.beginPath(); g.moveTo(0, 58); g.lineTo(440, 58); g.stroke();
+  for (const [arr, c] of [[waveT, col], [waveX, '#5dffa8']]) { g.beginPath(); g.strokeStyle = c; g.lineWidth = 2; for (let i = 0; i < 220; i++) { const y = 58 - arr[i] * 52; i ? g.lineTo(i * 2, y) : g.moveTo(0, y); } g.stroke(); }
+  g.fillStyle = col; g.font = '14px ui-monospace,Consolas,monospace'; g.fillText('THINK', 6, 16); g.fillStyle = '#5dffa8'; g.fillText('TEXT', 6, 108);
+}
+
+function ingest(sn) {
+  sn.calls = sn.calls || []; sn.files = sn.files || []; sn.agents = sn.agents || []; sn.usage = sn.usage || {}; sn.toolCounts = sn.toolCounts || {};
+  sn.thinkingChars = sn.thinkingChars || 0; sn.textChars = sn.textChars || 0; sn.totalCalls = sn.totalCalls || 0; sn.lastEventAt = sn.lastEventAt || 0;
+  const first = !S.snap, p = S.snap;
+  for (const c of diffNew(S.seen, sn.calls, Date.now(), first)) if (S.newCalls.length < 40) S.newCalls.push(c);
+  if (p) {
+    const same = p.turn === sn.turn;
+    S.eT = Math.min(1, S.eT + (same ? Math.max(0, sn.thinkingChars - p.thinkingChars) : sn.thinkingChars) / 120);
+    S.eX = Math.min(1, S.eX + (same ? Math.max(0, sn.textChars - p.textChars) : sn.textChars) / 120);
+  }
+  S.snap = sn; S.lost = false; hudSlow();
+}
+
+const Demo = {
+  files: ['src/auth/session.ts', 'src/auth/token.ts', 'src/auth/middleware.ts', 'src/api/routes.ts', 'src/api/users.ts', 'src/api/billing.ts', 'src/db/client.ts', 'src/db/migrations/004_add_roles.sql', 'src/ui/App.tsx', 'src/ui/Dashboard.tsx', 'src/ui/hooks/useSession.ts', 'src/lib/cache.ts', 'src/lib/logger.ts', 'src/lib/retry.ts', 'src/config.ts', 'tests/auth.test.ts', 'tests/api.test.ts', 'tests/cache.test.ts', 'package.json', 'tsconfig.json', 'README.md', 'docs/ARCHITECTURE.md', 'scripts/seed.js', 'src/jobs/cleanup.ts', 'src/index.ts'],
+  bash: ['npm test', 'npm run build', 'git status', 'tsc --noEmit', 'node scripts/seed.js', 'git diff --stat', 'npm run lint'],
+  grep: ['TODO', 'useSession', 'handleAuth', 'refreshToken', 'FIXME', 'createClient'], glob: ['src/**/*.ts', '**/*.test.ts', 'docs/*.md'],
+  agentDesc: ['Audit auth flow for token leaks', 'Find usages of legacy cache', 'Review migration 004 for rollbacks'],
+  rnd: a => a[Math.floor(Math.random() * a.length)], between: (a, b) => a + Math.random() * (b - a),
+  start() {
+    Object.assign(this, { turn: 0, calls: [], agents: [], stat: {}, tc: {}, total: 0, phase: 'gap', until: Date.now() + 400, last: Date.now(), think: 0, text: 0, ctx: 14, cost: .31, rate: 22, running: [], queue: [], seq: 0, turnStart: 0, status: 'idle', lastEvent: Date.now() - 30000, nextAt: 0 });
+    setInterval(() => this.tick(), 150); this.tick();
+  },
+  plan() {
+    const n = 4 + Math.floor(Math.random() * 5), q = [];
+    for (let i = 0; i < n; i++) {
+      const r = Math.random(); let tool, target;
+      if (r < .3) { tool = 'Read'; target = 'C:\\proj\\' + this.rnd(this.files).replace(/\//g, '\\'); }
+      else if (r < .5) { tool = 'Edit'; target = '/home/dev/proj/' + this.rnd(this.files); }
+      else if (r < .6) { tool = 'Write'; target = '/home/dev/proj/' + this.rnd(this.files); }
+      else if (r < .75) { tool = 'Bash'; target = this.rnd(this.bash); }
+      else if (r < .85) { tool = 'Grep'; target = this.rnd(this.grep); }
+      else if (r < .93) { tool = 'Glob'; target = this.rnd(this.glob); }
+      else { tool = 'Agent'; target = this.rnd(this.agentDesc); }
+      q.push({ tool, target });
+    }
+    if (Math.random() < .4) q.splice(1, 0, { tool: 'Agent', target: this.rnd(this.agentDesc) });
+    return q;
+  },
+  startCall(now) {
+    const p = this.queue.shift(), id = 'c' + (++this.seq), dur = p.tool === 'Agent' ? this.between(7000, 11000) : this.between(1200, 3500);
+    const c = { id, tool: p.tool, target: p.target, startedAt: now }; this.calls.push(c); this.running.push({ c, end: now + dur });
+    this.tc[p.tool] = (this.tc[p.tool] || 0) + 1; this.total++;
+    if (FILE_TOOLS.has(p.tool)) { const k = normPath(p.target).replace(/^c:\/proj\/|^\/home\/dev\/proj\//, ''), s = this.stat[k] || (this.stat[k] = { path: p.target, name: baseName(p.target), reads: 0, edits: 0, lastAt: 0 }); s[p.tool === 'Read' ? 'reads' : 'edits']++; s.lastAt = now; }
+    if (p.tool === 'Agent') { c.agentId = 'a' + this.seq; this.agents.push({ id: c.agentId, type: this.rnd(['explore', 'reviewer', 'builder']), description: p.target, startedAt: now }); }
+  },
+  tick() {
+    const now = Date.now(), dt = (now - this.last) / 1000; this.last = now;
+    if (this.phase === 'gap' && now >= this.until) { this.turn++; this.turnStart = now; this.think = this.text = 0; this.status = 'thinking'; this.phase = 'think'; this.until = now + this.between(2500, 4500); }
+    else if (this.phase === 'think') { this.think += dt * this.between(500, 1000); if (now >= this.until) { this.queue = this.plan(); this.phase = 'calls'; this.nextAt = now; } }
+    else if (this.phase === 'calls') {
+      this.think += dt * 70;
+      if (this.queue.length && this.running.length < 2 && now >= this.nextAt) { this.startCall(now); this.nextAt = now + this.between(300, 900); }
+      for (const r of this.running.slice()) if (now >= r.end) {
+        r.c.endedAt = now; r.c.isError = Math.random() < (r.c.tool === 'Bash' ? .15 : r.c.tool === 'Edit' ? .06 : 0);
+        if (r.c.agentId) this.agents.find(a => a.id === r.c.agentId).endedAt = now;
+        this.running.splice(this.running.indexOf(r), 1); this.cost += this.between(.015, .06); this.ctx += .8; this.rate += .3;
+      }
+      this.status = this.running.length ? 'tool' : 'thinking';
+      if (!this.queue.length && !this.running.length) { this.phase = 'write'; this.status = 'writing'; this.until = now + this.between(3000, 5000); }
+    }
+    else if (this.phase === 'write') { this.text += dt * this.between(120, 260); if (now >= this.until) { this.phase = 'gap'; this.status = 'idle'; this.until = now + 24000; this.ctx += this.between(2, 5); if (this.ctx > 92) this.ctx = 12; } }
+    if (this.phase !== 'gap') this.lastEvent = now;
+    const files = Object.values(this.stat).sort((a, b) => b.lastAt - a.lastAt).slice(0, 40);
+    ingest(JSON.parse(JSON.stringify({
+      status: this.status, turn: this.turn, turnStartedAt: this.turnStart || undefined, model: 'sonnet-5.5', thinkingChars: Math.round(this.think), textChars: Math.round(this.text),
+      calls: this.calls.slice(-100), files, agents: this.agents.slice(-20), usage: { contextPct: this.ctx, costUsd: this.cost, ratePct: this.rate },
+      toolCounts: this.tc, totalCalls: this.total, lastEventAt: this.lastEvent
+    })));
+  }
+};
+
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k >= '1' && k <= '4') S.pin = +k - 1;
+  else if (k === 'l') S.pin = 'live';
+  else if (k === ' ') { S.pin = null; e.preventDefault(); }
+  else if (k === 'f') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); }
+  else if (k === 'h') $('hud').classList.toggle('off');
+});
+addEventListener('resize', resize);
+resize();
+[Vortex, Const, City, Signal, Live].forEach(s => s.init());
+if (DEMO) Demo.start();
+else {
+  const es = new EventSource('/events');
+  es.onmessage = e => { try { ingest(JSON.parse(e.data)); } catch (_) { } };
+  es.onerror = () => { S.lost = true; hudSlow(); };
+}
+hudSlow();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

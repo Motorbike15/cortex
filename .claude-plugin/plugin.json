@@ -1,0 +1,9 @@
+{
+  "name": "cortex",
+  "version": "0.1.0",
+  "description": "Live visualizer for Claude Code: watch thinking, tool calls, files and subagents in a pane or a full-screen browser dashboard, with cinematic idle scenes. Zero tokens.",
+  "types": "./types/index.d.ts",
+  "license": "MIT",
+  "keywords": ["visualizer", "dashboard", "pane", "hooks", "mod"],
+  "icon": ".claude-plugin/icon.png"
+}
